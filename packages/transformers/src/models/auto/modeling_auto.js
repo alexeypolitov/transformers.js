@@ -90,6 +90,7 @@ class PretrainedMixin {
             dtype = null,
             use_external_data_format = null,
             session_options = {},
+            signal = null,
         } = {},
     ) {
         const options = {
@@ -104,7 +105,13 @@ class PretrainedMixin {
             dtype,
             use_external_data_format,
             session_options,
+            signal,
         };
+
+        if (signal?.aborted) {
+            throw new Error('Model loading aborted');
+        }
+
         options.config = await AutoConfig.from_pretrained(pretrained_model_name_or_path, options);
 
         if (!this.MODEL_CLASS_MAPPINGS) {
@@ -123,6 +130,11 @@ class PretrainedMixin {
                 }
                 if (!modelInfo) continue; // Item not found in this mapping
             }
+            
+            if (signal?.aborted) {
+                throw new Error('Model loading aborted');
+            }
+
             return await ALL_MODEL_FILES[modelInfo].from_pretrained(pretrained_model_name_or_path, options);
         }
 
@@ -130,6 +142,11 @@ class PretrainedMixin {
             if (!CUSTOM_ARCHITECTURES.has(model_type)) {
                 logger.warn(`Unknown model class "${model_type}", attempting to construct from base class.`);
             }
+
+            if (signal?.aborted) {
+                throw new Error('Model loading aborted');
+            }
+
             return await PreTrainedModel.from_pretrained(pretrained_model_name_or_path, options);
         } else {
             throw Error(`Unsupported model type: ${model_type}`);

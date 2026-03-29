@@ -562,10 +562,21 @@ export class PretrainedConfig {
      */
     static async from_pretrained(
         pretrained_model_name_or_path,
-        { progress_callback = null, config = null, cache_dir = null, local_files_only = false, revision = 'main' } = {},
+        {
+            progress_callback = null,
+            config = null,
+            cache_dir = null,
+            local_files_only = false,
+            revision = 'main',
+            signal = null,
+        } = {},
     ) {
         if (config && !(config instanceof PretrainedConfig)) {
             config = new PretrainedConfig(config);
+        }
+
+        if (signal?.aborted) {
+            throw new Error('Config loading aborted');
         }
 
         const data =
@@ -576,6 +587,7 @@ export class PretrainedConfig {
                 cache_dir,
                 local_files_only,
                 revision,
+                signal,
             }));
         return new this(data);
     }

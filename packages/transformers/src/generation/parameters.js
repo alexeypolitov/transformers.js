@@ -30,6 +30,8 @@
  * through `streamer.put(token_ids)` and the streamer is responsible for any further processing.
  * @property {number[]} [decoder_input_ids=null] (`number[]`, *optional*):
  * If the model is an encoder-decoder model, this argument is used to pass the `decoder_input_ids`.
+ * @property {AbortSignal} [signal] (`AbortSignal`, *optional*):
+ * An AbortSignal to cancel the generation process.
  */
 
 /**

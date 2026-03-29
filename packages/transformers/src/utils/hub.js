@@ -34,6 +34,7 @@ export { MAX_EXTERNAL_DATA_CHUNKS } from './hub/constants.js';
  * @property {string} [revision='main'] The specific model version to use. It can be a branch name, a tag name, or a commit id,
  * since we use a git-based system for storing models and other artifacts on huggingface.co, so `revision` can be any identifier allowed by git.
  * NOTE: This setting is ignored for local requests.
+ * @property {AbortSignal} [signal] An AbortSignal to cancel the operation.
  */
 
 /**
@@ -45,6 +46,7 @@ export { MAX_EXTERNAL_DATA_CHUNKS } from './hub/constants.js';
  * @property {import("./dtypes.js").DataType|Record<string, import("./dtypes.js").DataType>} [dtype=null] The data type to use for the model. If not specified, the data type will be chosen from the environment settings.
  * @property {ExternalData|Record<string, ExternalData>} [use_external_data_format=false] Whether to load the model using the external data format (used for models >= 2GB in size).
  * @property {import('onnxruntime-common').InferenceSession.SessionOptions} [session_options] (Optional) User-specified session options passed to the runtime. If not provided, suitable defaults will be chosen.
+ * @property {AbortSignal} [signal] An AbortSignal to cancel the operation.
  */
 
 /**
@@ -250,6 +252,12 @@ export async function loadResourceFile(
     return_path = false,
     cache = null,
 ) {
+    const { signal } = options;
+
+    if (signal?.aborted) {
+        throw new Error('File loading aborted');
+    }
+
     const { requestURL, localPath, remoteURL, proposedCacheKey, validModelId } = buildResourcePaths(
         path_or_repo_id,
         filename,
@@ -319,6 +327,10 @@ export async function loadResourceFile(
                 throw Error(
                     `Local file missing at "${localPath}" and download aborted due to invalid model ID "${path_or_repo_id}".`,
                 );
+            }
+
+            if (signal?.aborted) {
+                throw new Error('File loading aborted');
             }
 
             // File not found locally, so we try to download it from the remote server
@@ -405,6 +417,7 @@ export async function loadResourceFile(
                         });
                     },
                     expectedSize,
+                    signal,
                 );
             }
         }

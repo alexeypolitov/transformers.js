@@ -109,6 +109,7 @@ export async function pipeline(
         use_external_data_format = null,
         model_file_name = null,
         session_options = {},
+        signal = null,
     } = {},
 ) {
     // Apply aliases
@@ -187,6 +188,7 @@ export async function pipeline(
         use_external_data_format,
         model_file_name,
         session_options,
+        signal,
     };
 
     // Determine which components to load based on the expected files
