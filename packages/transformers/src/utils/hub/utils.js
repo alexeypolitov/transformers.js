@@ -83,9 +83,10 @@ export function handleError(status, remoteURL, fatal) {
  * @param {Response|import('./FileResponse.js').FileResponse} response The Response object to read
  * @param {(data: {progress: number, loaded: number, total: number}) => void} progress_callback The function to call with progress updates
  * @param {number} [expectedSize] The expected size of the file (used when content-length header is missing)
+ * @param {AbortSignal} [signal] An AbortSignal to cancel the download
  * @returns {Promise<Uint8Array>} A Promise that resolves with the Uint8Array buffer
  */
-export async function readResponse(response, progress_callback, expectedSize) {
+export async function readResponse(response, progress_callback, expectedSize, signal) {
     const contentLength = response.headers.get('Content-Length');
 
     // Use content-length if available, otherwise fall back to expectedSize (from metadata)
@@ -100,6 +101,11 @@ export async function readResponse(response, progress_callback, expectedSize) {
 
     const reader = response.body.getReader();
     async function read() {
+        if (signal?.aborted) {
+            reader.cancel();
+            throw new Error('Download aborted');
+        }
+
         const { done, value } = await reader.read();
         if (done) return;
 

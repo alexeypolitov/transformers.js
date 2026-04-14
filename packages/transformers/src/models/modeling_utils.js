@@ -275,6 +275,7 @@ export class PreTrainedModel extends Callable {
             dtype = null,
             use_external_data_format = null,
             session_options = {},
+            signal = null,
         } = {},
     ) {
         const options = {
@@ -289,9 +290,14 @@ export class PreTrainedModel extends Callable {
             dtype,
             use_external_data_format,
             session_options,
+            signal,
         };
 
         const modelName = MODEL_CLASS_TO_NAME_MAPPING.get(this);
+
+        if (signal?.aborted) {
+            throw new Error('Model loading aborted');
+        }
 
         config = options.config = await AutoConfig.from_pretrained(pretrained_model_name_or_path, options);
 
@@ -353,6 +359,11 @@ export class PreTrainedModel extends Callable {
         if (typeConfig.optional_configs) {
             promises.push(get_optional_configs(pretrained_model_name_or_path, typeConfig.optional_configs, options));
         }
+        
+        if (signal?.aborted) {
+            throw new Error('Model loading aborted');
+        }
+
         const info = await Promise.all(promises);
 
         // @ts-ignore
@@ -840,6 +851,7 @@ export class PreTrainedModel extends Callable {
         logits_processor = null,
         stopping_criteria = null,
         streamer = null,
+        signal = null,
 
         // inputs_attention_mask = null,
         ...kwargs
@@ -960,6 +972,10 @@ export class PreTrainedModel extends Callable {
         let attentions = {};
         let return_dict_items = {};
         while (true) {
+            if (signal?.aborted) {
+                throw new Error('Generation aborted');
+            }
+
             // prepare model inputs
             model_inputs = this.prepare_inputs_for_generation(all_input_ids, model_inputs, generation_config);
             outputs = await this.forward(model_inputs);
