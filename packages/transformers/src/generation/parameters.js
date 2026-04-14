@@ -32,10 +32,13 @@
  * If the model is an encoder-decoder model, this argument is used to pass the `decoder_input_ids`.
  * @property {AbortSignal} [signal] (`AbortSignal`, *optional*):
  * An AbortSignal to cancel the generation process.
+ * @property {import('../cache_utils.js').DynamicCache | null} [past_key_values=null] (`DynamicCache`, *optional*):
+ * A cache object that stores previously computed key/value states. When provided, the model will
+ * use these cached states to avoid recomputing them, significantly speeding up sequential generation.
  */
 
 /**
- * @typedef {GenerationFunctionParametersBase & Partial<import('./configuration_utils.js').GenerationConfig> & Record<string, any>} GenerationFunctionParameters
+ * @typedef {GenerationFunctionParametersBase & Partial<import('./configuration_utils.js').GenerationConfig> & {[key: string]: unknown}} GenerationFunctionParameters
  */
 
 export {}; // Ensure this file is treated as a module

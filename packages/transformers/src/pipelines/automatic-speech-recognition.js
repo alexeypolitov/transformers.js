@@ -32,27 +32,16 @@ import { logger } from '../utils/logger.js';
  * @property {number} [num_frames] The number of frames in the input audio.
  * @typedef {import('../generation/parameters.js').GenerationFunctionParameters & AutomaticSpeechRecognitionSpecificParams} AutomaticSpeechRecognitionConfig
  *
- * @callback AutomaticSpeechRecognitionPipelineCallbackSingle Transcribe the audio sequence given as inputs to text.
- * @param {AudioInput} audio The input audio file(s) to be transcribed. The input is either:
- * - `string` or `URL` that is the filename/URL of the audio file, the file will be read at the processor's sampling rate
- * to get the waveform using the [`AudioContext`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) API.
- * If `AudioContext` is not available, you should pass the raw waveform in as a Float32Array of shape `(n, )`.
- * - `Float32Array` or `Float64Array` of shape `(n, )`, representing the raw audio at the correct sampling rate (no further check will be done).
- * @param {Partial<AutomaticSpeechRecognitionConfig>} [options] Additional keyword arguments to pass along to the generate method of the model.
- * @returns {Promise<AutomaticSpeechRecognitionOutput>} An object containing the transcription text and optionally timestamps if `return_timestamps` is `true`.
- *
- * @callback AutomaticSpeechRecognitionPipelineCallbackBatch Transcribe the audio sequences given as inputs to text.
- * @param {AudioInput[]} audio The input audio file(s) to be transcribed. Each entry is either:
- * - `string` or `URL` that is the filename/URL of the audio file, the file will be read at the processor's sampling rate
- * to get the waveform using the [`AudioContext`](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) API.
- * If `AudioContext` is not available, you should pass the raw waveform in as a Float32Array of shape `(n, )`.
- * - `Float32Array` or `Float64Array` of shape `(n, )`, representing the raw audio at the correct sampling rate (no further check will be done).
- * @param {Partial<AutomaticSpeechRecognitionConfig>} [options] Additional keyword arguments to pass along to the generate method of the model.
- * @returns {Promise<AutomaticSpeechRecognitionOutput[]>} An object containing the transcription text and optionally timestamps if `return_timestamps` is `true`.
- *
- * @typedef {AutomaticSpeechRecognitionPipelineCallbackSingle & AutomaticSpeechRecognitionPipelineCallbackBatch} AutomaticSpeechRecognitionPipelineCallback
- *
  * @typedef {TextAudioPipelineConstructorArgs & AutomaticSpeechRecognitionPipelineCallback & Disposable} AutomaticSpeechRecognitionPipelineType
+ */
+
+/**
+ * @template T
+ * @typedef {T extends AudioInput[] ? AutomaticSpeechRecognitionOutput[] : AutomaticSpeechRecognitionOutput} AutomaticSpeechRecognitionPipelineResult
+ */
+
+/**
+ * @typedef {<T extends AudioInput | AudioInput[]>(audio: T, options?: Partial<AutomaticSpeechRecognitionConfig>) => Promise<AutomaticSpeechRecognitionPipelineResult<T>>} AutomaticSpeechRecognitionPipelineCallback
  */
 
 /**
@@ -205,7 +194,7 @@ export class AutomaticSpeechRecognitionPipeline
 
         if (return_timestamps === 'word') {
             generation_config['return_token_timestamps'] = true;
-            generation_config['return_timestamps'] = false; // Do not predict timestamp tokens
+            generation_config['return_timestamps'] = true;
         }
 
         const single = !Array.isArray(audio);
@@ -276,11 +265,21 @@ export class AutomaticSpeechRecognitionPipeline
                 // TODO: Right now we only get top beam
                 if (return_timestamps === 'word') {
                     // @ts-expect-error TS2339
-                    chunk.tokens = data.sequences.tolist()[0];
+                    const sequences = data.sequences.tolist()[0];
                     // @ts-expect-error TS2339
-                    chunk.token_timestamps = data.token_timestamps
-                        .tolist()[0]
-                        .map((/** @type {number} */ x) => round(x, 2));
+                    const token_ts = data.token_timestamps.tolist()[0];
+
+                    // Strip decoder_input_ids prefix from sequences and token_timestamps
+                    // to match Python's behavior (where generate() returns sequences without the prefix)
+                    // @ts-expect-error ts(2339)
+                    const timestamp_begin = this.tokenizer.timestamp_begin;
+                    const prefixLength = Math.max(
+                        sequences.findIndex((/** @type {bigint} */ t) => Number(t) >= timestamp_begin),
+                        0,
+                    );
+
+                    chunk.tokens = sequences.slice(prefixLength);
+                    chunk.token_timestamps = token_ts.slice(prefixLength).map((/** @type {number} */ x) => round(x, 2));
                 } else {
                     chunk.tokens = /** @type {Tensor} */ (data)[0].tolist();
                 }
